@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POSTAL TESTING GROUND
 // @namespace    http://tampermonkey.net/
-// @version      1.4.8
+// @version      1.4.9
 // @description  Return Address parser + Job name from uploaded PDF
 // ALWAYS UPDATE THE VERSION NUMBER ABOVE (@version) WITH EVERY RELEASE.
 // @match        https://prod.postalocity.com/jobui*
@@ -79,7 +79,7 @@ document.documentElement.setAttribute('data-sp-runtime-active','');
         const label=document.createElement('span');
         label.textContent='SUPER POSTAL IS ACTIVE';
         const version=document.createElement('span');
-        version.textContent='Version 1.4.8';
+        version.textContent='Version 1.4.9';
         Object.assign(version.style,{
             font:'500 9px/1.2 Arial,sans-serif',
             letterSpacing:'0',color:'#39734c'
@@ -2839,10 +2839,11 @@ scheduleDock();
         // CLIENT TOTALS. This is advisory only and never blocks processing.
         const pdfNameMismatches=spPdfClientNameMismatches(spPdfNamesFromPage(),needsName?'':sourceName);
         if(pdfNameMismatches.length){
-            const warning=el('div','Client name mismatch: '+pdfNameMismatches.join(', ')+
+            const warning=el('div','⚠ CLIENT NAME MISMATCH: '+pdfNameMismatches.join(', ')+
                 '. Check that the uploaded PDF files belong to '+sourceName+'.');
             warning.className='sp-ledger-status';
             warning.setAttribute('role','alert');
+            warning.style.cssText='padding:12px 14px;margin:10px 0;border:2px solid #b00020;border-left:7px solid #b00020;border-radius:7px;background:#ff1f3d;color:#fff;font:800 13px/1.5 Arial,sans-serif;box-shadow:0 2px 10px rgba(176,0,32,.28);';
             panel.append(warning);
         }
         if(r.cleared){emptyCard(null,'Totals cleared','Create a new job to track more letters. Previously cleared jobs stay excluded.');}
