@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POSTAL TESTING GROUND
 // @namespace    http://tampermonkey.net/
-// @version      1.4.9
+// @version      1.5.0
 // @description  Return Address parser + Job name from uploaded PDF
 // ALWAYS UPDATE THE VERSION NUMBER ABOVE (@version) WITH EVERY RELEASE.
 // @match        https://prod.postalocity.com/jobui*
@@ -79,7 +79,7 @@ document.documentElement.setAttribute('data-sp-runtime-active','');
         const label=document.createElement('span');
         label.textContent='SUPER POSTAL IS ACTIVE';
         const version=document.createElement('span');
-        version.textContent='Version 1.4.9';
+        version.textContent='Version 1.5.0';
         Object.assign(version.style,{
             font:'500 9px/1.2 Arial,sans-serif',
             letterSpacing:'0',color:'#39734c'
