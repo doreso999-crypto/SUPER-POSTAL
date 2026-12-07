@@ -1191,11 +1191,22 @@ function spClientNameFromPdf(filename){
     return spReturnNormalize(name);
 }
 function spPdfClientNameMismatches(pdfNames,clientName){
-    const expected=spReturnNormalize(clientName);
-    if(!expected)return [];
+    const expected=spReturnNormalize(clientName).split(/\s+/).filter(Boolean);
+    if(!expected.length)return [];
     return pdfNames.filter(function(filename){
-        const actual=spClientNameFromPdf(filename);
-        return !!actual&&actual!==expected;
+        const actual=spClientNameFromPdf(filename).split(/\s+/).filter(Boolean);
+        if(!actual.length)return false;
+        // Accept abbreviated names and partial matches: every word in the
+        // shorter name must match a word in the longer name. A one-letter
+        // initial therefore matches its full first/last name (e.g. D -> DOE).
+        const shorter=actual.length<=expected.length?actual:expected;
+        const longer=actual.length<=expected.length?expected:actual;
+        const matches=shorter.every(function(word){
+            return longer.some(function(candidate){
+                return candidate===word||candidate.indexOf(word)===0||word.indexOf(candidate)===0;
+            });
+        });
+        return !matches;
     });
 }
 function spJobDetailsReadiness(){
