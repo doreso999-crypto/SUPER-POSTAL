@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POSTAL TESTING GROUND
 // @namespace    http://tampermonkey.net/
-// @version      1.4.6
+// @version      1.4.7
 // @description  Return Address parser + Job name from uploaded PDF
 // ALWAYS UPDATE THE VERSION NUMBER ABOVE (@version) WITH EVERY RELEASE.
 // @match        https://prod.postalocity.com/jobui*
@@ -79,7 +79,7 @@ document.documentElement.setAttribute('data-sp-runtime-active','');
         const label=document.createElement('span');
         label.textContent='SUPER POSTAL IS ACTIVE';
         const version=document.createElement('span');
-        version.textContent='Version 1.4.6';
+        version.textContent='Version 1.4.7';
         Object.assign(version.style,{
             font:'500 9px/1.2 Arial,sans-serif',
             letterSpacing:'0',color:'#39734c'
@@ -1184,20 +1184,39 @@ function spWatchReturnSaveAction(){
 // Stop Postalocity's own "Process this job" UI action unless every Job
 // Details section is ready. Capture-phase listeners run before the native
 // click / inline onclick / delegated click and before form submission.
+function spClientNameFromPdf(filename){
+    let name=String(filename||'').replace(/\\.pdf$/i,'').trim();
+    // Strip only a terminal bureau suffix; e.g. "John D-exp" -> "John D".
+    name=name.replace(/[\\s._-]+(?:exp(?:erian)?|equ(?:ifax)?|tu|transunion)$/i,'').trim();
+    return spReturnNormalize(name);
+}
+function spPdfReturnNameMismatches(pdfNames,returnName){
+    const expected=spReturnNormalize(returnName);
+    if(!expected)return [];
+    return pdfNames.filter(function(filename){
+        const actual=spClientNameFromPdf(filename);
+        return !!actual&&actual!==expected;
+    });
+}
 function spJobDetailsReadiness(){
     const recipients=spRecipientNamesFromPage();
-    const countEl=document.querySelector('#step3 .contactListSize');
-    const count=countEl?Number.parseInt(countEl.textContent,10):NaN;
     const pdfNames=spPdfNamesFromPage();
     const name=document.querySelector('#overview-jobName');
+    const returnForm=document.querySelector('#settingsReturnAddress-Modal #envelopeReturn-address');
+    const returnNameField=returnForm&&spReturnFormField(returnForm,'name');
+    const returnName=returnNameField?String(returnNameField.value||'').trim():'';
+    const returnReady=spReturnSavedReady();
+    const mismatches=returnReady?spPdfReturnNameMismatches(pdfNames,returnName):[];
     const checks=[
         {label:'Job name',ready:!!(name&&String(name.value||'').trim())},
-        {label:'Recipient names',ready:(Number.isFinite(count)&&count>0)||recipients.length>0},
+        {label:'Recipient names',ready:recipients.length>0},
         {label:'Uploaded PDF filenames',ready:pdfNames.length>0},
-        {label:'Saved return address',ready:spReturnSavedReady()}
+        {label:'Saved return address',ready:returnReady},
+        {label:'PDF client name matches Return Address',ready:mismatches.length===0}
     ];
     return {ready:checks.every(function(item){return item.ready;}),
-        missing:checks.filter(function(item){return !item.ready;}).map(function(item){return item.label;})};
+        missing:checks.filter(function(item){return !item.ready;}).map(function(item){return item.label;}),
+        mismatches:mismatches};
 }
 // Payment and mailing approval must remain owned entirely by Postalocity.
 // Never use this script's job-readiness gate or scare preview for them, even
@@ -1311,6 +1330,24 @@ function spProcessJobWarning(missing,control){
     try{box.focus({preventScroll:true});}catch(_e){box.focus();}
     if(box.scrollIntoView)box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+function spInstallProcessJobGuard(){
+    if(document.documentElement.dataset.spProcessJobGuard==='true')return;
+    document.documentElement.dataset.spProcessJobGuard='true';
+    // Capture before Postalocity's own click handlers and inline actions.
+    document.addEventListener('click',function(event){
+        const control=event.target&&event.target.closest&&
+            event.target.closest('button,input[type="submit"],input[type="button"],a,[role="button"]');
+        if(!control||!spIsNativeProcessJobControl(control))return;
+        spBlockIncompleteProcess(event,control);
+    },true);
+    // Also block keyboard/form submission, but only when the submitter is the
+    // native Process Job control; payment and mailing approval remain untouched.
+    document.addEventListener('submit',function(event){
+        const submitter=event.submitter;
+        if(submitter&&spIsNativeProcessJobControl(submitter))
+            spBlockIncompleteProcess(event,submitter);
+    },true);
+}
 function spBlockIncompleteProcess(event,control){
     let result;
     try{result=spJobDetailsReadiness();}
@@ -1370,6 +1407,8 @@ function spScheduleProcessControlUpdate(){
     if(spProcessVisualTimer!==null)return;
     spProcessVisualTimer=setTimeout(()=>{spProcessVisualTimer=null;spUpdateProcessControlState();},100);
 }
+spInstallProcessJobGuard();
+spScheduleProcessControlUpdate();
 // Submit actions are intentionally free of surprise media or random overlays.
 
 function spRefreshRecipientPdfOverview(){
@@ -1486,6 +1525,7 @@ function spQueueRecipientOverview(){
     requestAnimationFrame(function(){
         spOverviewQueued=false;
         spRefreshRecipientPdfOverview();
+        spScheduleProcessControlUpdate();
     });
 }
 function addRecipientPdfOverview(){
