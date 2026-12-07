@@ -1212,7 +1212,7 @@ function spJobDetailsReadiness(){
         {label:'Recipient names',ready:recipients.length>0},
         {label:'Uploaded PDF filenames',ready:pdfNames.length>0},
         {label:'Saved return address',ready:returnReady},
-        {label:'PDF client name matches Return Address',ready:mismatches.length===0}
+        {label:mismatches.length?'PDF/Return Address name mismatch: '+mismatches.join(', '):'PDF client name matches Return Address',ready:mismatches.length===0}
     ];
     return {ready:checks.every(function(item){return item.ready;}),
         missing:checks.filter(function(item){return !item.ready;}).map(function(item){return item.label;}),
@@ -1344,8 +1344,18 @@ function spInstallProcessJobGuard(){
     // native Process Job control; payment and mailing approval remain untouched.
     document.addEventListener('submit',function(event){
         const submitter=event.submitter;
-        if(submitter&&spIsNativeProcessJobControl(submitter))
+        if(submitter&&spIsNativeProcessJobControl(submitter)){
             spBlockIncompleteProcess(event,submitter);
+            return;
+        }
+        // Some browsers submit on Enter without exposing event.submitter.
+        const form=event.target;
+        if(!submitter&&form&&form.closest&&form.closest('#step4')){
+            const processControl=Array.from(form.querySelectorAll(
+                'button,input[type="submit"],input[type="button"],a,[role="button"]'
+            )).find(spIsNativeProcessJobControl);
+            if(processControl)spBlockIncompleteProcess(event,processControl);
+        }
     },true);
 }
 function spBlockIncompleteProcess(event,control){
