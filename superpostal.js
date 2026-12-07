@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         POSTAL TESTING GROUND
 // @namespace    http://tampermonkey.net/
-// @version      1.4.7
+// @version      1.4.8
 // @description  Return Address parser + Job name from uploaded PDF
 // ALWAYS UPDATE THE VERSION NUMBER ABOVE (@version) WITH EVERY RELEASE.
 // @match        https://prod.postalocity.com/jobui*
@@ -79,7 +79,7 @@ document.documentElement.setAttribute('data-sp-runtime-active','');
         const label=document.createElement('span');
         label.textContent='SUPER POSTAL IS ACTIVE';
         const version=document.createElement('span');
-        version.textContent='Version 1.4.7';
+        version.textContent='Version 1.4.8';
         Object.assign(version.style,{
             font:'500 9px/1.2 Arial,sans-serif',
             letterSpacing:'0',color:'#39734c'
@@ -1190,8 +1190,8 @@ function spClientNameFromPdf(filename){
     name=name.replace(/[\s._-]+(?:exp(?:erian)?|equ(?:ifax)?|tu|transunion)$/i,'').trim();
     return spReturnNormalize(name);
 }
-function spPdfReturnNameMismatches(pdfNames,returnName){
-    const expected=spReturnNormalize(returnName);
+function spPdfClientNameMismatches(pdfNames,clientName){
+    const expected=spReturnNormalize(clientName);
     if(!expected)return [];
     return pdfNames.filter(function(filename){
         const actual=spClientNameFromPdf(filename);
@@ -1202,21 +1202,15 @@ function spJobDetailsReadiness(){
     const recipients=spRecipientNamesFromPage();
     const pdfNames=spPdfNamesFromPage();
     const name=document.querySelector('#overview-jobName');
-    const returnForm=document.querySelector('#settingsReturnAddress-Modal #envelopeReturn-address');
-    const returnNameField=returnForm&&spReturnFormField(returnForm,'name');
-    const returnName=returnNameField?String(returnNameField.value||'').trim():'';
     const returnReady=spReturnSavedReady();
-    const mismatches=returnReady?spPdfReturnNameMismatches(pdfNames,returnName):[];
     const checks=[
         {label:'Job name',ready:!!(name&&String(name.value||'').trim())},
         {label:'Recipient names',ready:recipients.length>0},
         {label:'Uploaded PDF filenames',ready:pdfNames.length>0},
-        {label:'Saved return address',ready:returnReady},
-        {label:mismatches.length?'PDF/Return Address name mismatch: '+mismatches.join(', '):'PDF client name matches Return Address',ready:mismatches.length===0}
+        {label:'Saved return address',ready:returnReady}
     ];
     return {ready:checks.every(function(item){return item.ready;}),
-        missing:checks.filter(function(item){return !item.ready;}).map(function(item){return item.label;}),
-        mismatches:mismatches};
+        missing:checks.filter(function(item){return !item.ready;}).map(function(item){return item.label;})};
 }
 // Payment and mailing approval must remain owned entirely by Postalocity.
 // Never use this script's job-readiness gate or scare preview for them, even
@@ -2791,7 +2785,7 @@ scheduleDock();
         const tracked=session&&!session.ended?sessionJobs(r.session):[];
         const jobs=tracked.filter(countable);
         const groups=bureauSummary(jobs);
-        const view=JSON.stringify([r,session&&session.address,session&&session.ended,jobs,error]);
+        const view=JSON.stringify([r,session&&session.address,session&&session.ended,jobs,error,spPdfNamesFromPage()]);
         if(view===lastView)return;lastView=view;
         panel.replaceChildren();
         // The single CLIENT TOTALS heading lives in the yellow outer header.
@@ -2841,6 +2835,16 @@ scheduleDock();
             clientName.title='Client name from saved return address';
         }
         client.append(clientName);panel.append(client);
+        // Compare uploaded PDF client names against the name displayed in
+        // CLIENT TOTALS. This is advisory only and never blocks processing.
+        const pdfNameMismatches=spPdfClientNameMismatches(spPdfNamesFromPage(),needsName?'':sourceName);
+        if(pdfNameMismatches.length){
+            const warning=el('div','Client name mismatch: '+pdfNameMismatches.join(', ')+
+                '. Check that the uploaded PDF files belong to '+sourceName+'.');
+            warning.className='sp-ledger-status';
+            warning.setAttribute('role','alert');
+            panel.append(warning);
+        }
         if(r.cleared){emptyCard(null,'Totals cleared','Create a new job to track more letters. Previously cleared jobs stay excluded.');}
         else if(!groups.length){
             emptyCard(null,'No letters yet','Add a named job and its recipient to see bureau totals here.');
