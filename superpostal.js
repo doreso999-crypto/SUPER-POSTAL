@@ -1244,7 +1244,8 @@ function spIsNativeProcessJobControl(el){
         .filter(Boolean).join(' ');
     // Only Process/Submit Job actions get a readiness gate. In particular,
     // generic approveJob actions must not block Pay and Approve Mailing.
-    return /\bprocess\s+(?:this\s+)?job\b/i.test(label)||
+    return el.id==='processBtn'||
+        /\bprocess\s+(?:this\s+)?job\b/i.test(label)||
         /(?:^|[^a-z])(?:process|submit)(?:This)?Job(?:Btn|Button)?(?:$|[^a-z])/i.test(action) ||
         /(?:process|submit)Job\s*\(/i.test(action);
 }
