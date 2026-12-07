@@ -1185,9 +1185,9 @@ function spWatchReturnSaveAction(){
 // Details section is ready. Capture-phase listeners run before the native
 // click / inline onclick / delegated click and before form submission.
 function spClientNameFromPdf(filename){
-    let name=String(filename||'').replace(/\\.pdf$/i,'').trim();
+    let name=String(filename||'').replace(/\.pdf$/i,'').trim();
     // Strip only a terminal bureau suffix; e.g. "John D-exp" -> "John D".
-    name=name.replace(/[\\s._-]+(?:exp(?:erian)?|equ(?:ifax)?|tu|transunion)$/i,'').trim();
+    name=name.replace(/[\s._-]+(?:exp(?:erian)?|equ(?:ifax)?|tu|transunion)$/i,'').trim();
     return spReturnNormalize(name);
 }
 function spPdfReturnNameMismatches(pdfNames,returnName){
